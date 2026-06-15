@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CO-Hb濃度計算・判定</title>
+<style>
+  :root{--pink:#ef7890; --pink2:#f8d9df; --blue:#1849c8; --green:#1d8a3a; --red:#e83b3b; --border:#ddd; --bg:#fafafa; --ink:#222;}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif;background:var(--bg);color:var(--ink);}
+  .wrap{max-width:1160px;margin:18px auto;padding:0 14px 40px;}
+  h1{margin:0 0 14px;padding:14px 18px;border-radius:14px;background:linear-gradient(90deg,#ed6f92,#f3a280);color:#fff;font-size:24px;letter-spacing:.03em;}
+  .grid{display:grid;grid-template-columns:1.15fr .85fr;gap:14px;align-items:start;}
+  @media(max-width:900px){.grid,.image-box{grid-template-columns:1fr}.cards{grid-template-columns:1fr}.name-grid{grid-template-columns:1fr}}
+  .panel{background:white;border:1px solid var(--border);border-radius:14px;padding:14px;box-shadow:0 3px 12px rgba(0,0,0,.04);margin-top:14px;}
+  .panel:first-child{margin-top:0}
+  .section-title{font-size:18px;font-weight:800;margin:2px 0 12px;border-left:8px solid var(--pink);padding-left:10px;}
+  .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;}
+  .card{border:1px solid #ddd;border-radius:12px;padding:12px;background:#fff;}
+  .card h3{margin:0 0 10px;font-size:18px;text-align:center;color:#1d43b8;}
+  .row{display:grid;grid-template-columns:1fr 110px;gap:8px;align-items:center;margin:8px 0;}
+  label{font-size:14px;font-weight:700;}
+  input,select{width:100%;padding:9px 8px;border:2px solid #74c68a;border-radius:9px;font-size:16px;font-weight:700;color:#0b4b1e;background:#fbfffc;}
+  input{text-align:right;}
+  input[type="text"]{text-align:left;}
+  .ratio{margin-top:10px;padding:10px;border-radius:10px;background:#f5f7ff;border:1px solid #d9defa;text-align:center;font-weight:800;color:var(--blue);font-size:20px;}
+  .formula{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:#f7f7f7;border:1px dashed #bbb;border-radius:10px;padding:10px;margin:8px 0;line-height:1.65;overflow:auto;}
+  .big-result{display:flex;align-items:center;justify-content:center;min-height:128px;border-radius:16px;border:3px solid var(--pink);background:linear-gradient(180deg,#fff,#fff6f8);font-size:46px;font-weight:900;color:var(--red);margin:8px 0 12px;}
+  .judge{border-radius:14px;padding:14px;font-size:20px;font-weight:900;text-align:center;background:#f3f3f3;border:2px solid #ddd;}
+  table{width:100%;border-collapse:collapse;margin-top:10px;background:white;font-size:14px;}
+  th,td{border:1px solid #ccc;padding:8px;text-align:left;}
+  th{background:#f4f4f4;text-align:center;}
+  td:first-child{text-align:center;font-weight:800;width:100px;}
+  tr.active{outline:3px solid var(--red);outline-offset:-3px;background:#fff1f1;color:#b40000;font-weight:900;}
+  .note{font-size:13px;color:#555;line-height:1.6;margin-top:10px;}
+  .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;}
+  button{border:0;border-radius:10px;padding:10px 14px;font-weight:800;cursor:pointer;background:#2748d8;color:white;}
+  button.secondary{background:#555;} button.auto{background:#128a43;}
+  .mini{font-size:12px;color:#666;margin-top:6px;}
+  .warn{background:#fff8df;border:1px solid #ead38b;border-radius:10px;padding:10px;margin-top:10px;font-size:13px;line-height:1.6;}
+  .image-box{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start;}
+  .name-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;}
+  .name-grid .row{display:block;margin:0;}
+  .name-grid label{display:block;margin-bottom:5px;}
+  .canvas-wrap{background:#f7f7f7;border:1px solid #ddd;border-radius:12px;padding:10px;overflow:auto;}
+  canvas{max-width:100%;height:auto;background:white;border:1px solid #ddd;border-radius:8px;display:block;margin:auto;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>血液 538 nm・555 nm吸光度から CO-Hb 濃度を計算する</h1>
+
+  <div class="grid">
+    <div class="panel">
+      <div class="section-title">① 吸光度を入力</div>
+      <div class="cards">
+        <div class="card"><h3>0% CO-Hb</h3><div class="row"><label>A<sub>538</sub><sup>0%</sup></label><input id="a538_0" type="number" step="0.001" value="0.467"></div><div class="row"><label>A<sub>555</sub><sup>0%</sup></label><input id="a555_0" type="number" step="0.001" value="0.597"></div><div class="ratio">A<sub>0</sub> = <span id="r0">0.7822</span></div></div>
+        <div class="card"><h3>未知試料 x%</h3><div class="row"><label>A<sub>538</sub><sup>x%</sup></label><input id="a538_x" type="number" step="0.001" value="0.563"></div><div class="row"><label>A<sub>555</sub><sup>x%</sup></label><input id="a555_x" type="number" step="0.001" value="0.580"></div><div class="ratio">A<sub>x</sub> = <span id="rx">0.9707</span></div></div>
+        <div class="card"><h3>100% CO-Hb</h3><div class="row"><label>A<sub>538</sub><sup>100%</sup></label><input id="a538_100" type="number" step="0.001" value="0.636"></div><div class="row"><label>A<sub>555</sub><sup>100%</sup></label><input id="a555_100" type="number" step="0.001" value="0.508"></div><div class="ratio">A<sub>100</sub> = <span id="r100">1.2520</span></div></div>
+      </div>
+      <div class="warn">緑枠の値を変えると自動計算します。「例(実習データ)」で指定の実習値を一括入力できます。</div>
+    </div>
+
+    <div class="panel">
+      <div class="section-title">② CO-Hb濃度と判定</div>
+      <div class="formula">A<sub>0</sub> = A<sub>538</sub><sup>0%</sup> / A<sub>555</sub><sup>0%</sup><br>A<sub>x</sub> = A<sub>538</sub><sup>x%</sup> / A<sub>555</sub><sup>x%</sup><br>A<sub>100</sub> = A<sub>538</sub><sup>100%</sup> / A<sub>555</sub><sup>100%</sup><br><br>x% = (A<sub>x</sub> − A<sub>0</sub>) / (A<sub>100</sub> − A<sub>0</sub>) × 100</div>
+      <div class="big-result"><span id="percent">40.1</span>%</div>
+      <div id="judge" class="judge">40〜50%：上記症状の増悪、頻脈、昏睡</div>
+      <div class="mini" id="calcLine"></div>
+      <div class="btns"><button class="auto" onclick="autoInputCurrent()">自動入力</button><button class="auto" onclick="inputPracticeData()">例(実習データ)</button><button onclick="resetExample()">例の値に戻す</button><button class="secondary" onclick="copyResult()">結果をコピー</button></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="section-title">③ 一酸化炭素ヘモグロビン濃度と症状</div>
+    <table><thead><tr><th>CO-Hb濃度</th><th>症状</th></tr></thead><tbody id="symptomTable"><tr data-min="0" data-max="7.5"><td>5%</td><td>なし、あるいは軽度頭痛</td></tr><tr data-min="7.5" data-max="15"><td>10%</td><td>軽い頭痛（とくに運動時）</td></tr><tr data-min="15" data-max="25"><td>20%</td><td>頭痛、吐き気、動悸、運動時の呼吸苦</td></tr><tr data-min="25" data-max="35"><td>30%</td><td>激しい頭痛、めまい、視力障害</td></tr><tr data-min="35" data-max="55"><td>40〜50%</td><td>上記症状の増悪、頻脈、昏睡</td></tr><tr data-min="55" data-max="75"><td>60〜70%</td><td>昏睡、けいれん、呼吸の抑制</td></tr><tr data-min="75" data-max="999"><td>80%</td><td>ほぼ致死</td></tr></tbody></table>
+    <div class="note">※ 表は実習資料の目安です。臨床では曝露時間・個人差・基礎疾患などでも症状が変わります。</div>
+  </div>
+
+  <div class="panel">
+    <div class="section-title">④ Word貼り付け用：吸光度表画像を作成</div>
+    <div class="image-box">
+      <div>
+        <div class="name-grid">
+          <div class="row"><label>サンプル名1</label><input id="sample_0" type="text" value="0% CO-Hb" oninput="drawAllImages()"></div>
+          <div class="row"><label>サンプル名2</label><input id="sample_x" type="text" value="未知試料 x%" oninput="drawAllImages()"></div>
+          <div class="row"><label>サンプル名3</label><input id="sample_100" type="text" value="100% CO-Hb" oninput="drawAllImages()"></div>
+        </div>
+        <div class="row" style="grid-template-columns:1fr 210px;margin-top:12px;"><label>画像の書体</label><select id="imageFont" onchange="drawAllImages()"><option value='"Yu Gothic", "Hiragino Kaku Gothic ProN", Meiryo, sans-serif'>ゴシック体</option><option value='"Yu Mincho", "Hiragino Mincho ProN", "Times New Roman", serif'>明朝体</option><option value='Meiryo, "Yu Gothic", sans-serif'>メイリオ</option><option value='Arial, Helvetica, sans-serif'>Arial</option><option value='"Times New Roman", "Yu Mincho", serif'>Times New Roman</option></select></div>
+        <div class="btns"><button onclick="drawAllImages()">画像を更新</button><button class="secondary" onclick="copyCanvasImage('absTableCanvas')">表画像をコピー</button><button class="secondary" onclick="downloadCanvasImage('absTableCanvas','CO-Hb_absorbance_table.png')">表PNG保存</button></div>
+        <div class="note">縦にサンプル名、横に538 nm・555 nmを並べた表画像を作成します。</div>
+      </div>
+      <div class="canvas-wrap"><canvas id="absTableCanvas" width="900" height="520"></canvas></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="section-title">⑤ Word貼り付け用：計算式画像を作成</div>
+    <div class="image-box">
+      <div>
+        <div class="note">100%、x%、0%それぞれの吸光度比と、最後のCO-Hb濃度計算を数値込みで画像化します。左の吸光度を変更すると自動更新されます。</div>
+        <div class="row" style="grid-template-columns:1fr 210px;margin-top:12px;"><label>式画像デザイン</label><select id="formulaDesign" onchange="drawAllImages()"><option value="simple">シンプル（枠なし）</option><option value="underline">見出し線つき</option><option value="steps">STEP表示</option><option value="compact">コンパクト</option></select></div>
+        <div class="row" style="grid-template-columns:1fr 210px;margin-top:12px;"><label>有効数字設定</label><select id="ratioDigits" onchange="updateAll()"><option value="sig3">有効数字3桁</option><option value="fixed2">小数点2桁</option><option value="sig4" selected>有効数字4桁（推奨）</option></select></div>
+        <div class="btns"><button onclick="drawAllImages()">式画像を更新</button><button class="secondary" onclick="copyCanvasImage('formulaCanvas')">式画像をコピー</button><button class="secondary" onclick="downloadCanvasImage('formulaCanvas','CO-Hb_formula.png')">式PNG保存</button></div>
+      </div>
+      <div class="canvas-wrap"><canvas id="formulaCanvas" width="1100" height="720"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const ids = ['a538_0','a555_0','a538_x','a555_x','a538_100','a555_100'];
+ids.forEach(id => document.getElementById(id).addEventListener('input', updateAll));
+function val(id){ return parseFloat(document.getElementById(id).value); }
+function fmt(n, d=4){ return Number.isFinite(n) ? n.toFixed(d) : '---'; }
+function fmt3(n){ return Number.isFinite(n) ? n.toFixed(3) : '---'; }
+function textVal(id){ return document.getElementById(id).value || ''; }
+function ratioMode(){ return document.getElementById('ratioDigits')?.value || 'fixed2'; }
+function fmtRatio(n){
+  if(!Number.isFinite(n)) return '---';
+  const mode = ratioMode();
+  if(mode==='fixed2') return Number(n).toFixed(2);
+  if(mode==='sig4') return Number(n).toPrecision(4);
+  return Number(n).toPrecision(3); // 有効数字3桁
+}
+function fmtPercent(n){
+  if(!Number.isFinite(n)) return '---';
+  // 最終的なCO-Hb濃度だけはレポートで見やすいように小数第1位で表示
+  // 例：40.12 → 40.1
+  return Number(n).toFixed(1);
+}
+function ratioForCalc(n){
+  const s=fmtRatio(n);
+  const v=parseFloat(s);
+  return Number.isFinite(v) ? v : NaN;
+}
+function getCalcs(){
+  const A0raw=val('a538_0')/val('a555_0');
+  const Axraw=val('a538_x')/val('a555_x');
+  const A100raw=val('a538_100')/val('a555_100');
+  const A0=ratioForCalc(A0raw);
+  const Ax=ratioForCalc(Axraw);
+  const A100=ratioForCalc(A100raw);
+  const percent=(Ax-A0)/(A100-A0)*100;
+  return {A0,Ax,A100,percent,A0raw,Axraw,A100raw};
+}
+function classify(p){ if(!Number.isFinite(p)) return {text:'計算できません'}; if(p<0) return {text:'0%未満：入力値を確認'}; if(p<7.5) return {text:'5%付近：なし、あるいは軽度頭痛'}; if(p<15) return {text:'10%付近：軽い頭痛（とくに運動時）'}; if(p<25) return {text:'20%付近：頭痛、吐き気、動悸、運動時の呼吸苦'}; if(p<35) return {text:'30%付近：激しい頭痛、めまい、視力障害'}; if(p<55) return {text:'40〜50%：上記症状の増悪、頻脈、昏睡'}; if(p<75) return {text:'60〜70%：昏睡、けいれん、呼吸の抑制'}; return {text:'80%付近以上：ほぼ致死'}; }
+function updateAll(){ const {A0,Ax,A100,percent}=getCalcs(); document.getElementById('r0').textContent=fmtRatio(A0); document.getElementById('rx').textContent=fmtRatio(Ax); document.getElementById('r100').textContent=fmtRatio(A100); document.getElementById('percent').textContent=fmtPercent(percent); document.getElementById('judge').innerHTML=classify(percent).text; document.getElementById('calcLine').innerHTML=`計算式：(${fmtRatio(Ax)} − ${fmtRatio(A0)}) / (${fmtRatio(A100)} − ${fmtRatio(A0)}) × 100 = ${fmtPercent(percent)}%`; document.querySelectorAll('#symptomTable tr').forEach(tr=>{const min=parseFloat(tr.dataset.min),max=parseFloat(tr.dataset.max); tr.classList.toggle('active',Number.isFinite(percent)&&percent>=min&&percent<max);}); drawAllImages(); }
+function setValues(v){ Object.keys(v).forEach(k=>document.getElementById(k).value=v[k]); updateAll(); }
+function autoInputCurrent(){ setValues({a538_0:0.467,a555_0:0.597,a538_x:0.563,a555_x:0.580,a538_100:0.636,a555_100:0.508}); }
+function inputPracticeData(){ setValues({a538_0:0.479,a555_0:0.617,a538_x:0.595,a555_x:0.605,a538_100:0.667,a555_100:0.527}); }
+function resetExample(){ autoInputCurrent(); }
+function copyResult(){ const text=`CO-Hb濃度：${document.getElementById('percent').textContent}%\n判定：${document.getElementById('judge').textContent}\n${document.getElementById('calcLine').textContent}`; navigator.clipboard.writeText(text).then(()=>alert('結果をコピーしました')); }
+function font(){ return document.getElementById('imageFont')?.value || 'sans-serif'; }
+function roundRect(ctx,x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+function clearCanvas(ctx,canvas){ ctx.fillStyle='white'; ctx.fillRect(0,0,canvas.width,canvas.height); }
+function drawCentered(ctx,text,x,y,w,h){ ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(text,x+w/2,y+h/2); }
+function drawAllImages(){ drawAbsTable(); drawFormulaImage(); }
+function drawAbsTable(){
+  const canvas=document.getElementById('absTableCanvas'); if(!canvas) return;
+  const ctx=canvas.getContext('2d'); clearCanvas(ctx,canvas);
+  const f=font(); const left=70, top=70, col1=330, col=230, rowH=82;
+  const rows=[
+    [textVal('sample_0'),fmt3(val('a538_0')),fmt3(val('a555_0'))],
+    [textVal('sample_x'),fmt3(val('a538_x')),fmt3(val('a555_x'))],
+    [textVal('sample_100'),fmt3(val('a538_100')),fmt3(val('a555_100'))]
+  ];
+  // 背景は必ず白。色付き背景は使わない。
+  ctx.fillStyle='#111'; ctx.font=`bold 34px ${f}`; ctx.textAlign='center'; ctx.fillText('吸光度測定値',canvas.width/2,42);
+  ctx.strokeStyle='#111'; ctx.lineWidth=2;
+  ctx.strokeRect(left,top,col1+col*2,rowH*4);
+  for(let i=1;i<=3;i++){ ctx.beginPath(); ctx.moveTo(left,top+rowH*i); ctx.lineTo(left+col1+col*2,top+rowH*i); ctx.stroke(); }
+  [col1,col1+col].forEach(x=>{ctx.beginPath();ctx.moveTo(left+x,top);ctx.lineTo(left+x,top+rowH*4);ctx.stroke();});
+  ctx.fillStyle='#111'; ctx.font=`bold 25px ${f}`;
+  drawCentered(ctx,'試料',left,top,col1,rowH);
+  drawCentered(ctx,'538 nm',left+col1,top,col,rowH);
+  drawCentered(ctx,'555 nm',left+col1+col,top,col,rowH);
+  rows.forEach((r,i)=>{
+    const y=top+rowH*(i+1);
+    ctx.font=`bold 24px ${f}`; drawCentered(ctx,r[0],left,y,col1,rowH);
+    ctx.font=`bold 30px ${f}`; drawCentered(ctx,r[1],left+col1,y,col,rowH); drawCentered(ctx,r[2],left+col1+col,y,col,rowH);
+  });
+}
+
+function drawText(ctx,text,x,y,size,f,weight='bold'){
+  ctx.font=`${weight} ${size}px ${f}`; ctx.fillStyle='#111'; ctx.textAlign='left'; ctx.textBaseline='alphabetic';
+  ctx.fillText(text,x,y); return ctx.measureText(text).width;
+}
+function drawFraction(ctx,num,den,x,y,size,f){
+  ctx.font=`bold ${size}px ${f}`; ctx.fillStyle='#111'; ctx.textAlign='center'; ctx.textBaseline='alphabetic';
+  const w=Math.max(ctx.measureText(num).width,ctx.measureText(den).width)+28;
+  const cx=x+w/2;
+  ctx.fillText(num,cx,y-14);
+  ctx.beginPath(); ctx.moveTo(x+4,y); ctx.lineTo(x+w-4,y); ctx.strokeStyle='#111'; ctx.lineWidth=2; ctx.stroke();
+  ctx.fillText(den,cx,y+32);
+  return w;
+}
+function drawRatioLine(ctx, y, label, a538Label, a555Label, n, d, result, f){
+  drawText(ctx,label,85,y,25,f);
+  let x=85, base=y+65;
+  x += drawText(ctx,`${a538Label} = `,x,base,27,f);
+  x += drawFraction(ctx,n,d,x,base-4,27,f) + 12;
+  x += drawText(ctx,`= ${result}`,x,base,27,f);
+}
+function drawPercentLine(ctx, y, f, A0, Ax, A100, percent){
+  drawText(ctx,'CO-Hb濃度',85,y,25,f);
+  let x=85, base=y+70;
+  x += drawText(ctx,'x% = ',x,base,28,f);
+  x += drawFraction(ctx,'Ax − A0','A100 − A0',x,base-4,26,f) + 10;
+  x += drawText(ctx,'× 100',x,base,28,f);
+  x=85; base+=82;
+  x += drawText(ctx,'= ',x,base,28,f);
+  x += drawFraction(ctx,`${fmtRatio(Ax)} − ${fmtRatio(A0)}`,`${fmtRatio(A100)} − ${fmtRatio(A0)}`,x,base-4,25,f) + 10;
+  x += drawText(ctx,`× 100 = ${fmtPercent(percent)}%`,x,base,28,f);
+}
+function drawFormulaImage(){
+  const canvas=document.getElementById('formulaCanvas'); if(!canvas) return;
+  const ctx=canvas.getContext('2d'); clearCanvas(ctx,canvas);
+  const f=font(); const {A0,Ax,A100,percent}=getCalcs();
+  const design=document.getElementById('formulaDesign')?.value || 'simple';
+  // 背景は必ず白。ピンク・青などの色付き背景は使わない。
+  ctx.fillStyle='#111';
+
+  if(design==='compact'){
+    canvas.width=1100; canvas.height=520; clearCanvas(ctx,canvas);
+    ctx.font=`bold 34px ${f}`; ctx.textAlign='center'; ctx.fillText('CO-Hb濃度の計算式',canvas.width/2,45);
+    const items=[
+      ['A0', '0% CO-Hb', fmt3(val('a538_0')), fmt3(val('a555_0')), fmtRatio(A0)],
+      ['Ax', '未知試料 x%', fmt3(val('a538_x')), fmt3(val('a555_x')), fmtRatio(Ax)],
+      ['A100', '100% CO-Hb', fmt3(val('a538_100')), fmt3(val('a555_100')), fmtRatio(A100)]
+    ];
+    let y=100;
+    items.forEach(it=>{
+      drawText(ctx,`${it[1]}：`,70,y,24,f);
+      let x=260;
+      x += drawText(ctx,`${it[0]} = `,x,y,26,f);
+      x += drawFraction(ctx,it[2],it[3],x,y-4,26,f)+12;
+      drawText(ctx,`= ${it[4]}`,x,y,26,f);
+      y += 82;
+    });
+    drawText(ctx,'CO-Hb濃度：',70,y+10,25,f);
+    let x=260;
+    x += drawText(ctx,'x% = ',x,y+10,27,f);
+    x += drawFraction(ctx,`${fmtRatio(Ax)} − ${fmtRatio(A0)}`,`${fmtRatio(A100)} − ${fmtRatio(A0)}`,x,y+6,24,f)+10;
+    drawText(ctx,`× 100 = ${fmtPercent(percent)}%`,x,y+10,27,f);
+    return;
+  }
+
+  canvas.width=1100; canvas.height=720; clearCanvas(ctx,canvas);
+  ctx.font=`bold 34px ${f}`; ctx.textAlign='center'; ctx.fillText('CO-Hb濃度の計算式',canvas.width/2,45);
+
+  if(design==='underline'){
+    ctx.strokeStyle='#111'; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(85,62); ctx.lineTo(1015,62); ctx.stroke();
+  }
+
+  let y=100;
+  const rows=[
+    {label:'0% CO-Hb の吸光度比', name:'A0', n:fmt3(val('a538_0')), d:fmt3(val('a555_0')), r:fmtRatio(A0)},
+    {label:'未知試料 x% の吸光度比', name:'Ax', n:fmt3(val('a538_x')), d:fmt3(val('a555_x')), r:fmtRatio(Ax)},
+    {label:'100% CO-Hb の吸光度比', name:'A100', n:fmt3(val('a538_100')), d:fmt3(val('a555_100')), r:fmtRatio(A100)}
+  ];
+  rows.forEach((b,i)=>{
+    if(design==='steps'){
+      drawText(ctx,`STEP ${i+1}`,85,y,20,f);
+      drawText(ctx,b.label,185,y,25,f);
+    }else{
+      drawText(ctx,b.label,85,y,25,f);
+    }
+    if(design==='underline'){
+      ctx.beginPath(); ctx.moveTo(85,y+12); ctx.lineTo(520,y+12); ctx.strokeStyle='#111'; ctx.lineWidth=1.5; ctx.stroke();
+    }
+    let x=85, base=y+58;
+    if(design==='steps') x=185;
+    x += drawText(ctx,`${b.name} = `,x,base,27,f);
+    x += drawFraction(ctx,b.n,b.d,x,base-4,27,f) + 12;
+    x += drawText(ctx,`= ${b.r}`,x,base,27,f);
+    y += 135;
+  });
+  if(design==='steps'){
+    drawText(ctx,'STEP 4',85,y,20,f);
+    drawText(ctx,'CO-Hb濃度',185,y,25,f);
+  }else{
+    drawText(ctx,'CO-Hb濃度',85,y,25,f);
+  }
+  if(design==='underline'){
+    ctx.beginPath(); ctx.moveTo(85,y+12); ctx.lineTo(310,y+12); ctx.strokeStyle='#111'; ctx.lineWidth=1.5; ctx.stroke();
+  }
+  let x = design==='steps' ? 185 : 85;
+  let base=y+70;
+  x += drawText(ctx,'x% = ',x,base,28,f);
+  x += drawFraction(ctx,'Ax − A0','A100 − A0',x,base-4,26,f) + 10;
+  x += drawText(ctx,'× 100',x,base,28,f);
+  x = design==='steps' ? 185 : 85;
+  base += 82;
+  x += drawText(ctx,'= ',x,base,28,f);
+  x += drawFraction(ctx,`${fmtRatio(Ax)} − ${fmtRatio(A0)}`,`${fmtRatio(A100)} − ${fmtRatio(A0)}`,x,base-4,25,f) + 10;
+  x += drawText(ctx,`× 100 = ${fmtPercent(percent)}%`,x,base,28,f);
+}
+async function copyCanvasImage(canvasId){ const canvas=document.getElementById(canvasId); if(!canvas) return; canvas.toBlob(async blob=>{ try{ await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]); alert('画像をコピーしました'); }catch(e){ alert('コピーできない場合はPNG保存を使ってください'); } }); }
+function downloadCanvasImage(canvasId,filename){ const canvas=document.getElementById(canvasId); const a=document.createElement('a'); a.href=canvas.toDataURL('image/png'); a.download=filename; a.click(); }
+updateAll();
+</script>
+</body>
+</html>
