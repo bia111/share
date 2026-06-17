@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ames試験 Excel風入力・図表・比活性</title>
+<style>
+:root{--bg:#f5f7fb;--card:#fff;--line:#cfd8e3;--head:#eaf1fb;--sub:#f7f9fc;--green:#e8f8ee;--blue:#eaf2ff;--yellow:#fff7d6;--red:#ffe9e9;--text:#111827;--muted:#607084;}
+*{box-sizing:border-box} body{margin:0;background:var(--bg);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif;color:var(--text)}
+.wrap{max-width:1320px;margin:20px auto 60px;padding:0 14px} h1{text-align:center;font-size:25px;margin:0 0 14px;letter-spacing:.04em} h2{font-size:19px;margin:0 0 10px;border-left:6px solid #2563eb;padding-left:9px} h3{font-size:16px;margin:12px 0 8px}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:14px 0;box-shadow:0 2px 9px rgba(15,23,42,.05)}
+.note{line-height:1.7;color:#334155;background:#fff;border-left:6px solid #60a5fa;border-radius:10px;padding:10px 12px}.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0 12px}button{border:1px solid #cbd5e1;background:white;border-radius:10px;padding:8px 12px;font-weight:800;cursor:pointer}button:hover{background:#f1f5f9}.primary{background:#2563eb;color:white;border-color:#2563eb}.danger{color:#b91c1c;border-color:#fecaca}.small{font-size:12px;color:var(--muted);line-height:1.6}.tablewrap{overflow:auto;border:1px solid var(--line);border-radius:12px;background:white}table{border-collapse:collapse;width:100%}th,td{border:1px solid var(--line);padding:6px 7px;text-align:center;vertical-align:middle;font-size:13px;white-space:nowrap}th{background:var(--head);font-weight:900}.left{text-align:left}.subhead{background:#f3f6fb;font-weight:900}.inputcell{background:var(--green)}.inputcell input{background:#fff;border:1px solid #b7e4c7}.calc{background:#fbfdff;font-weight:800}.dose{background:var(--yellow)}input[type=number]{width:72px;text-align:right;border:1px solid #b6c2d1;border-radius:7px;padding:5px 6px;font:inherit}select{border:1px solid #b6c2d1;border-radius:7px;padding:6px;font:inherit}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.pill{display:inline-block;border-radius:999px;padding:2px 8px;font-size:12px;font-weight:900}.pos{background:var(--red);color:#991b1b}.mid{background:var(--yellow);color:#92400e}.neg{background:#eef2ff;color:#3730a3}.ok{background:#e8f8ee;color:#166534}.chartBox{border:1px solid var(--line);border-radius:12px;padding:8px;background:#fff}.chartTitle{text-align:center;font-size:20px;font-weight:900;margin:4px 0 6px}.formula{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:#f8fafc;border:1px solid #e5e7eb;border-radius:10px;padding:10px;line-height:1.7}.legend{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:4px 0 8px}.legend span{font-size:12px;font-weight:800}.sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:-1px}.sticky th{position:sticky;top:0;z-index:2}
+.activityExcel th,.activityExcel td{background:#fff !important;border:1px solid #9ca3af;color:#111827;font-weight:400}.activityExcel th{font-weight:900}.activityExcel .maxAct{background:#f4b183 !important;font-weight:900}.activityExcel .rowHead{font-weight:700}.activityExcel .maxCol{font-weight:900}@media(max-width:900px){.grid2,.grid3{grid-template-columns:1fr}.wrap{padding:0 8px}h1{font-size:21px}table{min-width:900px}.mini{min-width:680px}}
+@media print{body{background:white}.toolbar,.note button{display:none}.card{box-shadow:none;break-inside:avoid}.wrap{max-width:none}.chartBox{break-inside:avoid}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Ames試験：Excel風入力 → 条件別まとめ・図表・比活性</h1>
+<div class="card note">
+  <b>使い方：</b>「黒板データを自動入力」を押すと、班1〜16のコロニー数が入ります。緑セルは修正可能です。<br>
+  条件は資料どおり、1・9班、2・10班…を同じ条件として平均し、3枚目の例のように <b>2AA</b> と <b>4NQO</b> の図表を作ります。
+</div>
+
+<div class="card">
+  <h2>入力画面（班別コロニー数）</h2>
+  <div class="toolbar">
+    <button class="primary" onclick="loadBoardData()">黒板データを自動入力</button>
+    <button onclick="clearValues()">数値を空にする</button>
+    <button onclick="copyAllCSV()">全結果をCSVコピー</button>
+    <button onclick="downloadCSV()">CSV保存</button>
+    <button onclick="window.print()">印刷/PDF保存</button>
+    <label>表示桁 <select id="digits" onchange="recalc()"><option value="0">0桁</option><option value="1" selected>1桁</option><option value="2">2桁</option></select></label>
+  </div>
+  <div class="small">濃度0は陰性対照。濃度1〜3の投与量は、2AA：0.125/0.25/0.5 μg、4NQO：25/50/100 ngとして比活性を計算します。</div>
+  <div class="tablewrap">
+    <table id="inputTable" class="sticky"></table>
+  </div>
+  <div id="readNote" class="small" style="margin-top:6px;color:#047857;font-weight:800"></div>
+</div>
+
+<div class="card">
+  <h2>条件別まとめ（2班平均）</h2>
+  <div class="tablewrap"><table id="summaryTable" class="mini"></table></div>
+</div>
+
+<div class="card">
+  <h2>結果の図表（3枚目の例に近い形）</h2>
+  <div class="small" style="margin-bottom:8px">グラフの縦軸目盛りは、2AA・4NQOともに500刻みで統一しています。</div>
+  <div class="grid2">
+    <div class="chartBox">
+      <div class="chartTitle">2AAの変異原性</div>
+      <canvas id="chart2AA" width="620" height="330"></canvas>
+      <div class="legend" id="legend2AA"></div>
+      <div class="tablewrap"><table id="table2AA" class="mini"></table></div>
+    </div>
+    <div class="chartBox">
+      <div class="chartTitle">4NQOの変異原性</div>
+      <canvas id="chart4NQO" width="620" height="330"></canvas>
+      <div class="legend" id="legend4NQO"></div>
+      <div class="tablewrap"><table id="table4NQO" class="mini"></table></div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>変異原性比活性（rev./mg/plate）</h2>
+  <div class="formula">比活性 = （当該用量でのプレート当たりコロニー数 − 陰性対照のコロニー数） ÷ 当該用量（mg/plate）<br>濃度1〜3の3つの比活性を求め、<b>一番高い値</b>をその条件・変異原物質の比活性として扱います。</div>
+  <div class="toolbar"><button onclick="saveActivityTableImage()">比活性表を画像保存（Excel風・白背景・最大オレンジ）</button></div>
+  <div class="tablewrap" style="margin-top:10px"><table id="activityTable" class="mini activityExcel"></table></div>
+</div>
+
+<div class="card">
+  <h2>結果の判定・考察メモ</h2>
+  <div class="grid2">
+    <div>
+      <h3>自動判定</h3>
+      <div id="judgeBox" class="small"></div>
+    </div>
+    <div>
+      <h3>レポートに書く視点</h3>
+      <div class="small">
+        <b>① 陰性対照の2倍以上か</b>：被験物質ありのコロニー数が陰性対照の2倍以上で、濃度が高くなるほど増えれば陽性と判断しやすい。<br>
+        <b>② S9mixの有無</b>：S9mixありで増えるなら、代謝活性化により変異原性が出た可能性。S9mixなしで増えるなら直接変異原物質の性質を考える。<br>
+        <b>③ 菌株差</b>：TA98とTA100で増え方が違う場合、検出されやすい変異型や感受性の違いを考察する。<br>
+        <b>④ 逆転・低下</b>：高濃度で減った場合は、菌への毒性、コロニー過密による数えにくさ、混和・播種のばらつきなども考える。
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<script>
+const conditions = [
+  {idx:0, groups:[1,9], substance:'2AA', strain:'TA98', s9:'−S9mix', key:'2AA_TA98_minus'},
+  {idx:1, groups:[2,10], substance:'2AA', strain:'TA98', s9:'+S9mix', key:'2AA_TA98_plus'},
+  {idx:2, groups:[3,11], substance:'2AA', strain:'TA100', s9:'−S9mix', key:'2AA_TA100_minus'},
+  {idx:3, groups:[4,12], substance:'2AA', strain:'TA100', s9:'+S9mix', key:'2AA_TA100_plus'},
+  {idx:4, groups:[5,13], substance:'4NQO', strain:'TA98', s9:'−S9mix', key:'4NQO_TA98_minus'},
+  {idx:5, groups:[6,14], substance:'4NQO', strain:'TA98', s9:'+S9mix', key:'4NQO_TA98_plus'},
+  {idx:6, groups:[7,15], substance:'4NQO', strain:'TA100', s9:'−S9mix', key:'4NQO_TA100_minus'},
+  {idx:7, groups:[8,16], substance:'4NQO', strain:'TA100', s9:'+S9mix', key:'4NQO_TA100_plus'}
+];
+const doseLabels = { '2AA':['Control','2AA 0.125μg','2AA 0.25μg','2AA 0.5μg'], '4NQO':['Control','4NQO 25ng','4NQO 50ng','4NQO 100ng'] };
+const doseMg = { '2AA':[0,0.000125,0.00025,0.0005], '4NQO':[0,0.000025,0.00005,0.0001] };
+const colors = ['#5b7fa3','#313b46','#d98c18','#f4c20d'];
+let data = Array.from({length:16},(_,i)=>({group:i+1, values:['','','','']}));
+const board = [
+[34,220,520,350],[35,444,370,480],[185,708,744,1148],[162,151,381,3140],
+[50,1300,1500,1800],[58,54,57,67],[214,599,854,997],[256,604,496,392],
+[33,280,628,732],[31,572,460,496],[109,165,348,468],[192,348,228,640],
+[44,332,676,780],[35,180,660,132],[400,496,612,848],[143,188,134,334]
+];
+function conditionForGroup(g){return conditions.find(c=>c.groups.includes(g));}
+function f(x){ if(x===null||x===undefined||Number.isNaN(x)) return ''; return Number(x).toFixed(Number(document.getElementById('digits').value));}
+function avg(arr){const nums=arr.map(Number).filter(Number.isFinite); return nums.length? nums.reduce((a,b)=>a+b,0)/nums.length:NaN;}
+function esc(s){return String(s).replace(/[&<>\"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));}
+function renderInput(){
+  const t=document.getElementById('inputTable');
+  let html='<tr><th>班</th><th>変異原物質</th><th>菌株</th><th>S9mix</th><th>濃度0<br>陰性対照</th><th>濃度1</th><th>濃度2</th><th>濃度3</th></tr>';
+  data.forEach((r,ri)=>{const c=conditionForGroup(r.group); html+=`<tr><td class="calc">${r.group}班</td><td>${c.substance}</td><td>${c.strain}</td><td>${c.s9}</td>`; for(let d=0;d<4;d++){html+=`<td class="inputcell"><input type="number" step="1" value="${r.values[d]}" oninput="data[${ri}].values[${d}]=this.value; recalc();"></td>`} html+='</tr>';});
+  t.innerHTML=html;
+}
+function getCondMeans(){
+  const out={};
+  conditions.forEach(c=>{out[c.key]=[0,1,2,3].map(d=>avg(c.groups.map(g=>data[g-1].values[d])));});
+  return out;
+}
+function buildResultTable(substance, id){
+  const means=getCondMeans(); const labels=doseLabels[substance];
+  const conds=conditions.filter(c=>c.substance===substance);
+  function val(strain,s9,d){ const c=conds.find(x=>x.strain===strain && x.s9===s9); return means[c.key][d]; }
+  let html='<tr><th></th><th colspan="2">TA98</th><th colspan="2">TA100</th></tr><tr><th></th><th>−S9mix</th><th>+S9mix</th><th>−S9mix</th><th>+S9mix</th></tr>';
+  for(let d=0;d<4;d++){html+=`<tr><th class="left">${labels[d]}</th><td>${f(val('TA98','−S9mix',d))}</td><td>${f(val('TA98','+S9mix',d))}</td><td>${f(val('TA100','−S9mix',d))}</td><td>${f(val('TA100','+S9mix',d))}</td></tr>`;}
+  document.getElementById(id).innerHTML=html;
+}
+function renderSummary(){
+  const means=getCondMeans(); let html='<tr><th>条件</th><th>班</th><th>変異原物質</th><th>菌株</th><th>S9mix</th><th>濃度0</th><th>濃度1</th><th>濃度2</th><th>濃度3</th><th>最大対照比</th><th>判定</th></tr>';
+  conditions.forEach((c,i)=>{const m=means[c.key]; const ratios=[1,2,3].map(d=>m[d]/m[0]); const maxR=Math.max(...ratios.filter(Number.isFinite)); const doseDep=(m[1]>=m[0]*2 && m[2]>=m[1]*0.8 && m[3]>=m[2]*0.8)||(m[3]>=m[0]*2 && (m[1]>m[0]||m[2]>m[0])); const j=(maxR>=2 && doseDep)?'陽性候補':(maxR>=2?'2倍以上あり':'陰性寄り'); const cls=j==='陽性候補'?'pos':(j==='2倍以上あり'?'mid':'neg'); html+=`<tr><td class="calc">${i+1}</td><td>${c.groups.join('・')}班</td><td>${c.substance}</td><td>${c.strain}</td><td>${c.s9}</td><td>${f(m[0])}</td><td>${f(m[1])}</td><td>${f(m[2])}</td><td>${f(m[3])}</td><td>${f(maxR)}</td><td><span class="pill ${cls}">${j}</span></td></tr>`;});
+  document.getElementById('summaryTable').innerHTML=html;
+}
+function renderActivity(){
+  const means=getCondMeans(); let html='<tr><th>条件</th><th>班</th><th>物質</th><th>菌株</th><th>S9mix</th><th>濃度1</th><th>濃度2</th><th>濃度3</th><th>最大比活性</th></tr>';
+  conditions.forEach(c=>{const m=means[c.key]; const acts=[1,2,3].map(d=>(m[d]-m[0])/doseMg[c.substance][d]); const max=Math.max(...acts.filter(Number.isFinite)); html+=`<tr><td class="rowHead">${c.idx+1}</td><td>${c.groups.join('・')}班</td><td>${c.substance}</td><td>${c.strain}</td><td>${c.s9}</td>${acts.map(a=>`<td class="${a===max?'maxAct':''}">${f(a)}</td>`).join('')}<td class="maxAct maxCol">${f(max)}</td></tr>`;});
+  document.getElementById('activityTable').innerHTML=html;
+}
+
+function chartData(substance){
+  const means=getCondMeans(); const cats=[['TA98','S9mix(-)'],['TA98','S9mix(+)'],['TA100','S9mix(-)'],['TA100','S9mix(+)']];
+  return cats.map(([strain,s9])=>{const c=conditions.find(x=>x.substance===substance&&x.strain===strain&&x.s9===s9); return {label:strain+' '+s9, values:means[c.key]};});
+}
+function chartMax500(){
+  const means=getCondMeans();
+  const vals=conditions.flatMap(c=>means[c.key]).filter(Number.isFinite);
+  return Math.max(500, Math.ceil(Math.max(...vals,0)/500)*500);
+}
+function drawChart(canvasId, substance){
+  const cvs=document.getElementById(canvasId); const ctx=cvs.getContext('2d'); const W=cvs.width,H=cvs.height; ctx.clearRect(0,0,W,H);
+  const d=chartData(substance); const max=chartMax500(); const tick=500; const tickCount=max/tick;
+  const left=62,right=15,top=20,bottom=70; const plotW=W-left-right, plotH=H-top-bottom;
+  ctx.strokeStyle='#d1d5db'; ctx.lineWidth=1; ctx.font='12px sans-serif'; ctx.fillStyle='#111827';
+  for(let i=0;i<=tickCount;i++){const val=max-i*tick; const y=top+plotH*i/tickCount; ctx.beginPath(); ctx.moveTo(left,y); ctx.lineTo(W-right,y); ctx.stroke(); ctx.fillText(String(val),8,y+4);}
+  ctx.save(); ctx.translate(16,top+plotH/2); ctx.rotate(-Math.PI/2); ctx.font='bold 15px sans-serif'; ctx.fillText('コロニー数（個）',-55,0); ctx.restore();
+  const groupGap=24; const band=(plotW-groupGap*(d.length-1))/d.length; const barW=Math.min(18,(band-10)/4);
+  d.forEach((cat,ci)=>{const gx=left+ci*(band+groupGap); for(let j=0;j<4;j++){const v=cat.values[j]; const h=Number.isFinite(v)?v/max*plotH:0; const x=gx+8+j*(barW+3); const y=top+plotH-h; ctx.fillStyle=colors[j]; ctx.fillRect(x,y,barW,h);}
+    ctx.fillStyle='#111827'; ctx.font='bold 15px sans-serif'; ctx.textAlign='center'; ctx.fillText(cat.label.replace(' ','\n'), gx+band/2, H-38); ctx.font='bold 19px sans-serif'; ctx.fillText(cat.label.startsWith('TA98')?'TA98':'TA100', gx+band/2, H-12);
+  }); ctx.textAlign='left';
+  const labels=doseLabels[substance]; document.getElementById('legend'+substance).innerHTML=labels.map((l,i)=>`<span><i class="sw" style="background:${colors[i]}"></i>${l}</span>`).join('');
+}
+function renderJudge(){
+  const means=getCondMeans();
+  function maxRatio(sub, s9){return Math.max(...conditions.filter(c=>c.substance===sub && c.s9===s9).flatMap(c=>{const m=means[c.key]; return [m[1]/m[0],m[2]/m[0],m[3]/m[0]].filter(Number.isFinite)}));}
+  const r2m=maxRatio('2AA','−S9mix'), r2p=maxRatio('2AA','+S9mix'), r4m=maxRatio('4NQO','−S9mix'), r4p=maxRatio('4NQO','+S9mix');
+  let html='<ul style="margin:0;padding-left:1.2em;line-height:1.8">';
+  html+=`<li><b>2AA</b>：−S9最大対照比 ${f(r2m)}、+S9最大対照比 ${f(r2p)}。+S9で大きく出る条件があり、代謝活性化が関与する間接変異原物質として考察できる。</li>`;
+  html+=`<li><b>4NQO</b>：−S9最大対照比 ${f(r4m)}、+S9最大対照比 ${f(r4p)}。−S9で強く出ているため、直接変異原物質としての性質を示す。</li>`;
+  html+=`<li>濃度が上がっても単調増加しない場所は、菌への毒性、コロニー過密、プレート分割カウントの誤差、播種・混和のばらつきとして考察可能。</li>`;
+  html+='</ul>'; document.getElementById('judgeBox').innerHTML=html;
+}
+function recalc(){renderSummary(); buildResultTable('2AA','table2AA'); buildResultTable('4NQO','table4NQO'); renderActivity(); drawChart('chart2AA','2AA'); drawChart('chart4NQO','4NQO'); renderJudge();}
+function loadBoardData(){data.forEach((r,i)=>{r.values=board[i].slice();}); renderInput(); recalc(); document.getElementById('readNote').textContent='黒板写真の値を入力しました。写真で一部隠れていた濃度2・15班は 612 としてあります。';}
+function clearValues(){data.forEach(r=>r.values=['','','','']); renderInput(); recalc(); document.getElementById('readNote').textContent='';}
+function allRowsCSV(){
+  const lines=[]; lines.push(['入力：班','変異原物質','菌株','S9mix','濃度0','濃度1','濃度2','濃度3']);
+  data.forEach(r=>{const c=conditionForGroup(r.group); lines.push([r.group,c.substance,c.strain,c.s9,...r.values]);});
+  lines.push([]); const means=getCondMeans(); lines.push(['条件別平均','班','物質','菌株','S9mix','濃度0','濃度1','濃度2','濃度3']); conditions.forEach(c=>lines.push([c.idx+1,c.groups.join('・'),c.substance,c.strain,c.s9,...means[c.key].map(x=>f(x))]));
+  lines.push([]); lines.push(['比活性','班','物質','菌株','S9mix','濃度1','濃度2','濃度3','最大']); conditions.forEach(c=>{const m=means[c.key]; const acts=[1,2,3].map(d=>(m[d]-m[0])/doseMg[c.substance][d]); lines.push([c.idx+1,c.groups.join('・'),c.substance,c.strain,c.s9,...acts.map(x=>f(x)),f(Math.max(...acts))]);});
+  return lines.map(a=>a.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\n');
+}
+function copyAllCSV(){navigator.clipboard.writeText(allRowsCSV()).then(()=>alert('CSVをコピーしました'));}
+function downloadCSV(){const blob=new Blob(['\ufeff'+allRowsCSV()],{type:'text/csv'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='ames_excel_style_results.csv'; a.click();}
+function downloadCanvas(canvas, filename){
+  canvas.toBlob(blob=>{
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);
+    a.download=filename;
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  }, 'image/png');
+}
+function saveActivityTableImage(){
+  const means=getCondMeans();
+  const headers=['条件','班','物質','菌株','S9mix','濃度1','濃度2','濃度3','最大比活性'];
+  const rows=conditions.map(c=>{
+    const m=means[c.key];
+    const acts=[1,2,3].map(d=>(m[d]-m[0])/doseMg[c.substance][d]);
+    const max=Math.max(...acts.filter(Number.isFinite));
+    return {cells:[String(c.idx+1),`${c.groups.join('・')}班`,c.substance,c.strain,c.s9,...acts.map(f),f(max)], maxIndex:5+acts.findIndex(a=>a===max)};
+  });
+  const colW=[78,128,108,108,132,148,148,148,165];
+  const rowH=40, titleH=46, pad=22;
+  const W=colW.reduce((a,b)=>a+b,0)+pad*2;
+  const H=titleH+rowH*(rows.length+1)+pad*2;
+  const scale=2;
+  const canvas=document.createElement('canvas'); canvas.width=W*scale; canvas.height=H*scale;
+  const ctx=canvas.getContext('2d'); ctx.scale(scale,scale);
+  ctx.fillStyle='#fff'; ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='#111827'; ctx.font='bold 22px -apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText('変異原性比活性（rev./mg/plate）', W/2, pad+17);
+  let y=pad+titleH;
+  function cell(x,y,w,h,text,fill,bold=false,left=false){
+    ctx.fillStyle=fill; ctx.fillRect(x,y,w,h);
+    ctx.strokeStyle='#777'; ctx.lineWidth=1; ctx.strokeRect(x,y,w,h);
+    ctx.fillStyle='#111827'; ctx.font=(bold?'bold ':'')+'16px -apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif';
+    ctx.textAlign=left?'left':'center'; ctx.textBaseline='middle';
+    ctx.fillText(String(text??''), left?x+8:x+w/2, y+h/2);
+  }
+  let x=pad;
+  headers.forEach((h,i)=>{cell(x,y,colW[i],rowH,h,'#ffffff',true); x+=colW[i];});
+  y+=rowH;
+  rows.forEach(r=>{
+    x=pad;
+    r.cells.forEach((v,i)=>{
+      const fill=(i===r.maxIndex || i===8) ? '#f4b183' : '#ffffff';
+      cell(x,y,colW[i],rowH,v,fill,i===0 || i===8,i===1);
+      x+=colW[i];
+    });
+    y+=rowH;
+  });
+  downloadCanvas(canvas,'ames_activity_excel_white_orange.png');
+}
+
+renderInput(); loadBoardData();
+</script>
+</body>
+</html>
